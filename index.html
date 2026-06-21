@@ -1,0 +1,974 @@
+<!-- Copyright © 2026 jotarou.com. All rights reserved. Unauthorized copying or commercial use is prohibited. -->
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL生成器 | jotarou.com</title>
+<style>
+
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f0e8;--bg-card:#ede7dc;--bg-in:#faf7f3;
+  --tx:#2c1f0e;--tx-m:#7a6a54;--tx-l:#b8a89a;
+  --ac:#d4622a;--ac-h:#b8511f;--ac-bg:rgba(212,98,42,.12);
+  --bd:#d4c5ae;--bd-l:#e8dece;
+  --ok:#4a7c59;--ok-bg:rgba(74,124,89,.1);
+  --warn:#d97706;--warn-bg:rgba(217,119,6,.1);
+  --err:#c0392b;--err-bg:rgba(192,57,43,.1);
+  --r:10px;--rs:6px;
+}
+[data-theme=dark]{
+  --bg:#1a1209;--bg-card:#241a0d;--bg-in:#201508;
+  --tx:#e8dece;--tx-m:#a89070;--tx-l:#786050;
+  --ac:#e07040;--ac-h:#c85e30;--ac-bg:rgba(224,112,64,.15);
+  --bd:#3d2e18;--bd-l:#2e2010;
+  --ok:#5a9c70;--ok-bg:rgba(90,156,112,.15);
+  --warn:#f59e0b;--warn-bg:rgba(245,158,11,.12);
+  --err:#e05040;--err-bg:rgba(224,80,64,.12);
+}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-size:15px;line-height:1.65;min-height:100vh}
+a{color:var(--ac);text-decoration:none}
+code,.mono{font-family:'SF Mono',Consolas,Monaco,'Courier New',monospace}
+
+/* Header */
+.hdr{background:var(--bg-card);border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200}
+.hdr-l{display:flex;align-items:center;gap:12px}
+.h-back{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:var(--rs);background:var(--bg);color:var(--tx-m);border:1px solid var(--bd);font-size:17px;transition:.15s}
+.h-back:hover{background:var(--ac-bg);color:var(--ac);border-color:var(--ac)}
+.hdr-title{font-size:15px;font-weight:700}
+.hdr-sub{font-size:11px;color:var(--tx-m);margin-top:1px}
+.hdr-r{display:flex;gap:8px;position:relative}
+.icon-btn{width:32px;height:32px;border-radius:var(--rs);background:var(--bg);border:1px solid var(--bd);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:.15s;color:var(--tx-m)}
+.icon-btn:hover{background:var(--ac-bg);border-color:var(--ac)}
+.icon-btn.has-key{color:var(--ok);border-color:var(--ok)}
+
+/* Key popover */
+.key-pop{position:absolute;top:42px;right:0;width:300px;background:var(--bg-card);border:1px solid var(--bd);border-radius:var(--r);padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:300;display:none}
+.key-pop.show{display:block}
+.key-pop-title{font-size:13px;font-weight:700;margin-bottom:10px}
+
+/* Layout */
+.main{max-width:1280px;margin:0 auto;padding:22px 18px 60px}
+
+/* Dual workspace: 左配置区+右生成结果区，>960px时左右分栏，右栏sticky跟随 */
+.dual-workspace{display:flex;flex-direction:column;gap:14px}
+.ws-left,.ws-right{display:flex;flex-direction:column;gap:14px}
+@media (min-width:961px){
+  .dual-workspace{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .ws-sticky-card{position:sticky;top:70px}
+}
+
+/* Card */
+.card{background:var(--bg-card);border:1px solid var(--bd);border-radius:var(--r);padding:18px;margin-bottom:14px}
+.card-title{font-size:13px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.card-title .opt{color:var(--tx-m);font-size:11px}
+
+/* Form */
+.fg{margin-bottom:12px}
+.fg label{display:block;font-size:12px;color:var(--tx-m);margin-bottom:5px}
+.fg input,.fg textarea,.fg select{width:100%;background:var(--bg-in);border:1px solid var(--bd);border-radius:var(--rs);padding:9px 11px;font-size:14px;color:var(--tx);font-family:inherit;outline:none;transition:.15s}
+.fg input:focus,.fg textarea:focus,.fg select:focus{border-color:var(--ac)}
+.fg textarea{resize:vertical;min-height:72px;line-height:1.5}
+.key-wrap{display:flex;gap:6px}
+.key-wrap input{flex:1}
+.key-eye{width:38px;background:var(--bg-in);border:1px solid var(--bd);border-radius:var(--rs);cursor:pointer;color:var(--tx-m)}
+.key-link{font-size:12px;display:inline-block;margin-top:4px}
+
+/* Scenario tags */
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tag{padding:6px 13px;border-radius:999px;background:var(--bg-in);border:1px solid var(--bd);font-size:12.5px;cursor:pointer;color:var(--tx-m);transition:.15s;white-space:nowrap}
+.tag:hover{border-color:var(--ac);color:var(--ac)}
+.tag.active{background:var(--ac-bg);border-color:var(--ac);color:var(--ac);font-weight:600}
+
+/* Lang select row */
+.lang-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.lang-btn{padding:7px 14px;border-radius:var(--rs);background:var(--bg-in);border:1px solid var(--bd);font-size:13px;cursor:pointer;color:var(--tx-m);transition:.15s}
+.lang-btn.active{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+
+/* Buttons */
+.btn-pri{background:var(--ac);color:#fff;border:none;border-radius:var(--rs);padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+.btn-pri:hover{background:var(--ac-h)}
+.btn-pri:disabled{opacity:.5;cursor:not-allowed}
+.btn-copy{background:var(--bg-in);color:var(--tx-m);border:1px solid var(--bd);border-radius:var(--rs);padding:9px 15px;font-size:13px;cursor:pointer;transition:.15s}
+.btn-copy:hover{border-color:var(--ac);color:var(--ac)}
+.btn-row{display:flex;gap:8px;margin-top:12px}
+
+/* Workspace two-column */
+.workspace{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:880px){.workspace{grid-template-columns:1fr}}
+
+/* Result pattern box */
+.pattern-box{background:var(--bg-in);border:1px solid var(--bd);border-radius:var(--rs);padding:14px;margin-bottom:10px;position:relative}
+.pattern-text{font-family:'SF Mono',Consolas,Monaco,monospace;font-size:14px;word-break:break-all;color:var(--ac);line-height:1.6;padding-right:70px}
+.pattern-copy{position:absolute;top:10px;right:10px;font-size:11px}
+.pattern-flags{margin-top:8px;font-size:12px;color:var(--tx-m)}
+.pattern-flags b{color:var(--tx)}
+.pattern-desc{font-size:13px;color:var(--tx-m);margin-bottom:10px;line-height:1.6}
+.dialect-hint{font-size:11.5px;color:var(--warn);background:var(--warn-bg);border-radius:var(--rs);padding:8px 10px;margin-top:8px;line-height:1.5}
+
+/* Stream preview */
+.stream-box{background:var(--bg-in);border:1px solid var(--bd-l);border-radius:var(--rs);padding:12px;font-size:13px;color:var(--tx-m);min-height:40px;white-space:pre-wrap;font-family:monospace}
+
+/* Test area */
+.test-line{background:var(--bg-in);border:1px solid var(--bd);border-radius:var(--rs);padding:9px 11px;margin-bottom:6px;font-family:monospace;font-size:13px;word-break:break-all;line-height:1.6;font-variant-numeric:tabular-nums}
+.test-line.matched{border-color:var(--ok);background:var(--ok-bg)}
+.test-line.unmatched{border-color:var(--bd);opacity:.65}
+.test-line mark{background:rgba(74,124,89,.35);color:var(--tx);border-radius:3px;padding:0 2px}
+[data-theme=dark] .test-line mark{background:rgba(90,156,112,.4)}
+.test-status{display:inline-block;font-size:11px;font-weight:700;margin-right:6px}
+.test-status.ok{color:var(--ok)}
+.test-status.no{color:var(--tx-l)}
+.test-groups{font-size:11.5px;color:var(--tx-m);margin-top:4px;padding-left:4px}
+.test-groups b{color:var(--ac)}
+
+/* Feedback box */
+.feedback-box{margin-top:10px}
+.feedback-box textarea{min-height:56px}
+
+/* Code export */
+.code-box{background:#1e1812;border-radius:var(--rs);padding:14px;font-family:monospace;font-size:13px;color:#e8dece;white-space:pre-wrap;word-break:break-all;line-height:1.7;position:relative;margin-top:8px}
+.code-box .kw{color:#e07040}
+.code-box .str{color:#8fb88f}
+.code-box .cm{color:#7a6a54}
+[data-theme=dark] .code-box{background:#0f0a05}
+/* 浅色模式：换浅米/浅灰底，语法色需重新搭配以保证对比度，不能直接套用暗底配色 */
+[data-theme=light] .code-box{background:#ebe4d7;color:#3a2c18;border:1px solid var(--bd)}
+[data-theme=light] .code-box .kw{color:#b8511f}
+[data-theme=light] .code-box .str{color:#4a7c59}
+[data-theme=light] .code-box .cm{color:#9a8a72}
+
+/* Template strip */
+.tpl-strip{display:flex;flex-wrap:wrap;gap:8px}
+.tpl-chip{padding:6px 12px;border-radius:var(--rs);background:var(--bg-in);border:1px solid var(--bd);font-size:12px;cursor:pointer;color:var(--tx-m);transition:.15s}
+.tpl-chip:hover{border-color:var(--ac);color:var(--ac)}
+
+/* Fields table (DDL解析结果可编辑表格) */
+.fields-table{margin-top:10px;border:1px solid var(--bd);border-radius:var(--rs);overflow:hidden}
+.fields-row{display:grid;grid-template-columns:2fr 1.4fr 44px 44px 56px;gap:6px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--bd-l)}
+.fields-row:last-child{border-bottom:none}
+.fields-row.fields-head{background:var(--bg-in);font-size:11px;color:var(--tx-m);font-weight:600}
+.fields-row input[type=text]{background:var(--bg-in);border:1px solid var(--ac);border-radius:4px;padding:5px 7px;font-size:12.5px;color:var(--tx);font-family:monospace;width:100%}
+/* 默认纯文本展示，降低密集表格的视觉噪声；hover时背景轻微提示"可点击编辑" */
+.field-text{font-size:12.5px;color:var(--tx);padding:5px 7px;border-radius:4px;cursor:text;border:1px solid transparent;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field-text:hover{background:var(--bg-in);border-color:var(--bd)}
+.field-text i{color:var(--tx-l);font-style:italic}
+/* 主键/索引：静态图标展示，点击直接切换，不需要先进入编辑态 */
+.field-flag-btn{font-size:14px;text-align:center;cursor:pointer;border-radius:4px;padding:4px 0;color:var(--tx-l);transition:.15s}
+.field-flag-btn:hover{background:var(--bg-in)}
+.field-flag-btn.on{background:var(--ac-bg)}
+.field-del{font-size:11px;padding:5px 8px}
+
+/* Risk findings */
+.risk-list{margin-top:10px}
+.risk-item{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:var(--rs);margin-bottom:8px;border:1px solid var(--bd);cursor:pointer}
+.risk-item:hover{filter:brightness(0.97)}
+.risk-item.high{background:var(--err-bg);border-color:var(--err)}
+.risk-item.mid{background:var(--warn-bg);border-color:var(--warn)}
+.risk-item.info{background:var(--ac-bg);border-color:var(--ac)}
+.risk-icon{font-size:15px;line-height:1.4}
+.risk-text{font-size:13px;line-height:1.5}
+.risk-text b{display:block;font-size:12.5px;margin-bottom:2px}
+.risk-item.high .risk-text b{color:var(--err)}
+.risk-item.mid .risk-text b{color:var(--warn)}
+.risk-item.info .risk-text b{color:var(--ac)}
+.risk-empty{font-size:13px;color:var(--ok);background:var(--ok-bg);border-radius:var(--rs);padding:10px 12px;display:flex;align-items:center;gap:8px}
+.sql-highlight-mark{background:rgba(192,57,43,.25);border-radius:2px;padding:0 1px;transition:background .15s}
+[data-theme=dark] .sql-highlight-mark{background:rgba(224,80,64,.3)}
+.sql-highlight-mark.flash{animation:sql-flash .5s ease-in-out 2}
+@keyframes sql-flash{
+  0%,100%{background:rgba(192,57,43,.25)}
+  50%{background:rgba(192,57,43,.6)}
+}
+[data-theme=dark] .sql-highlight-mark.flash{animation:sql-flash-dark .5s ease-in-out 2}
+@keyframes sql-flash-dark{
+  0%,100%{background:rgba(224,80,64,.3)}
+  50%{background:rgba(224,80,64,.65)}
+}
+@media (prefers-reduced-motion: reduce){
+  .sql-highlight-mark.flash{animation:none;background:rgba(192,57,43,.55)}
+  [data-theme=dark] .sql-highlight-mark.flash{animation:none;background:rgba(224,80,64,.55)}
+}
+
+.empty-hint{color:var(--tx-l);font-size:13px;text-align:center;padding:30px 10px}
+.panel-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;margin-bottom:10px}
+.panel-head .count{font-size:11px;color:var(--tx-m);font-weight:400}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--tx);color:var(--bg);padding:10px 20px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:999}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+footer{text-align:center;padding:18px 14px 26px;font-size:12px;color:var(--tx-m);line-height:1.7}
+
+.dim-note{font-size:11px;color:var(--tx-l);margin-top:6px}
+.key-missing-hint{font-size:12px;color:var(--warn);background:var(--warn-bg);border-radius:var(--rs);padding:8px 10px;margin-top:8px;cursor:pointer;display:none}
+.key-missing-hint.show{display:block}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-l">
+    <a href="/tools/" class="h-back" title="工具列表">&#x229E;</a>
+    <div>
+      <div class="hdr-title">🗃️ SQL生成器</div>
+      <div class="hdr-sub">自然语言生成 · 本地风险检测 · 多方言/代码导出</div>
+    </div>
+  </div>
+  <div class="hdr-r">
+    <button class="icon-btn" id="keyBtn" onclick="toggleKeyPop()" title="API Key设置">🔑</button>
+    <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="切换主题">🌙</button>
+    <div class="key-pop" id="keyPop">
+      <div class="key-pop-title">API Key</div>
+      <div class="fg">
+        <label>在 jotarou.com 注册获取（仅用于AI生成；本地风险检测无需Key）</label>
+        <div class="key-wrap">
+          <input type="password" id="apiKey" placeholder="sk-xxxx...">
+          <button class="key-eye" onclick="toggleKeyVis()">👁</button>
+        </div>
+        <a class="key-link" href="https://jotarou.com" target="_blank">→ 前往 jotarou.com 获取 Key</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+
+  <div class="dual-workspace">
+    <div class="ws-left">
+      <div class="card">
+        <div class="card-title">表结构 <span class="opt" style="font-weight:400">可选，绑定后生成的SQL会贴合实际字段</span></div>
+        <div class="tag-row" id="bindModeTags"></div>
+        <div id="ddlInputWrap" style="display:none">
+          <div class="fg">
+            <label>粘贴 CREATE TABLE 语句</label>
+            <textarea id="ddlInput" placeholder="例如：CREATE TABLE orders (id INT PRIMARY KEY, user_id INT, amount DECIMAL(10,2), create_time DATETIME, status VARCHAR(20));"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn-copy" id="parseDdlBtn">解析字段</button>
+            <button class="btn-copy" id="fillSampleDdlBtn">试一试示例DDL</button>
+          </div>
+          <div id="fieldsTableWrap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">描述你的需求</div>
+        <div class="tag-row" id="scenarioTags"></div>
+        <div class="fg">
+          <textarea id="descInput" placeholder="例如：查询最近30天下单金额超过1000的用户"></textarea>
+        </div>
+        <div class="card-title" style="margin-bottom:8px;font-size:12px">数据库方言</div>
+        <div class="lang-row" id="langRow"></div>
+        <button class="btn-pri" id="genBtn">生成SQL</button>
+        <div class="key-missing-hint" id="keyMissingHint" onclick="toggleKeyPop()">还没填 API Key，点此设置 →</div>
+      </div>
+    </div>
+
+    <div class="ws-right">
+      <div class="card ws-sticky-card">
+        <div class="panel-head"><span>生成结果</span><span class="count" id="genStatus"></span></div>
+        <div id="resultArea"><div class="empty-hint">填写需求并点击"生成SQL"开始</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📌 常用模板（点击直接体验，无需AI）</div>
+    <div class="tpl-strip" id="tplStrip"></div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  <div>输入内容经 jotarou.com API 网关转发至大模型服务商，网关不持久化对话内容</div>
+  <div><a href="/tools/">工具列表</a> · <a href="https://jotarou.com" target="_blank">jotarou.com</a> · © 2026 jotarou.com</div>
+  <div style="margin-top:4px;font-size:11px">本地风险检测基于规则匹配，覆盖常见高风险写法，不能替代人工审核与真实环境测试，重要SQL请自行复核</div>
+</footer>
+
+<script>
+
+// ======= Escape =======
+function esc(s){
+  if(s==null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+}
+
+// ======= Theme =======
+function initTheme(){
+  const t = localStorage.getItem('regex-theme') || 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeBtn').textContent = t==='dark' ? '☀️' : '🌙';
+}
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme');
+  const nxt = cur==='dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', nxt);
+  localStorage.setItem('regex-theme', nxt);
+  document.getElementById('themeBtn').textContent = nxt==='dark' ? '☀️' : '🌙';
+}
+
+// ======= Toast =======
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+// ======= API Key =======
+function initApiKey(){
+  const inp = document.getElementById('apiKey');
+  const saved = localStorage.getItem('regex-apikey');
+  if(saved) inp.value = saved;
+  inp.addEventListener('change', ()=>{ localStorage.setItem('regex-apikey', inp.value.trim()); syncKeyStatus(); });
+  inp.addEventListener('input', debounce(syncKeyStatus, 200));
+  syncKeyStatus();
+  document.addEventListener('click', (e)=>{
+    const pop = document.getElementById('keyPop');
+    const btn = document.getElementById('keyBtn');
+    if(pop.classList.contains('show') && !pop.contains(e.target) && e.target !== btn){
+      pop.classList.remove('show');
+    }
+  });
+}
+function toggleKeyVis(){
+  const inp = document.getElementById('apiKey');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function toggleKeyPop(){
+  document.getElementById('keyPop').classList.toggle('show');
+}
+function syncKeyStatus(){
+  const hasKey = document.getElementById('apiKey').value.trim().length > 0;
+  document.getElementById('keyBtn').classList.toggle('has-key', hasKey);
+  document.getElementById('keyMissingHint').classList.toggle('show', !hasKey);
+}
+
+// ======= Scenario tags =======
+const SCENARIOS = [
+  {label:'数据查询', tpl:'查询最近30天下单金额超过1000的用户'},
+  {label:'数据更新', tpl:'将状态为待处理且超过7天未处理的订单标记为已取消'},
+  {label:'数据插入', tpl:'插入一条新用户记录，包含用户名、邮箱和注册时间'},
+  {label:'数据删除', tpl:'删除30天前创建且状态为已取消的订单记录'},
+  {label:'表结构变更', tpl:'给订单表新增一个备注字段，类型为可空的文本'},
+  {label:'聚合统计', tpl:'按月统计每个用户的订单总数和订单总金额'},
+  {label:'自定义', tpl:''}
+];
+function renderScenarios(){
+  const box = document.getElementById('scenarioTags');
+  box.innerHTML = SCENARIOS.map((s,i)=>`<div class="tag" data-i="${i}">${esc(s.label)}</div>`).join('');
+  box.querySelectorAll('.tag').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      box.querySelectorAll('.tag').forEach(t=>t.classList.remove('active'));
+      el.classList.add('active');
+      const s = SCENARIOS[+el.dataset.i];
+      if(s.tpl) document.getElementById('descInput').value = s.tpl;
+      else document.getElementById('descInput').focus();
+    });
+  });
+}
+
+// ======= Bind table structure mode =======
+const BIND_MODES = [
+  {id:'none', label:'不绑定表结构（生成通用SQL）'},
+  {id:'ddl', label:'绑定表结构（贴合实际字段）'}
+];
+let curBindMode = 'none';
+function renderBindModeTags(){
+  const box = document.getElementById('bindModeTags');
+  box.innerHTML = BIND_MODES.map(m=>`<div class="tag ${m.id===curBindMode?'active':''}" data-id="${m.id}">${esc(m.label)}</div>`).join('');
+  box.querySelectorAll('.tag').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      curBindMode = el.dataset.id;
+      box.querySelectorAll('.tag').forEach(t=>t.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('ddlInputWrap').style.display = curBindMode === 'ddl' ? 'block' : 'none';
+    });
+  });
+}
+
+// ======= DDL Parser (前端正则解析CREATE TABLE，零AI成本) =======
+// 解析覆盖：反引号/双引号/无引号包裹的字段名，常见类型，PRIMARY KEY标记
+// 不追求100%覆盖所有DDL语法变体，解析失败时引导用户改用手动表格补充
+let parsedFields = []; // [{name, type, isPrimary, isIndex}]
+
+function parseDDL(ddl){
+  const fields = [];
+  // 提取括号内的列定义主体
+  const bodyMatch = ddl.match(/CREATE\s+TABLE\s+[^\(]+\(([\s\S]+)\)\s*;?\s*$/i);
+  if(!bodyMatch) return [];
+  const body = bodyMatch[1];
+
+  // 按顶层逗号切分（简单处理：不考虑字段类型括号内逗号嵌套超过1层的极端情况，如 DECIMAL(10,2) 需要特殊保护）
+  const lines = splitTopLevel(body);
+
+  const tableConstraintKw = /^(PRIMARY\s+KEY|UNIQUE|FOREIGN\s+KEY|KEY|INDEX|CONSTRAINT|CHECK)\b/i;
+  let primaryKeyNames = [];
+
+  // 先扫一遍找独立的 PRIMARY KEY (xxx) 约束行
+  lines.forEach(line=>{
+    const t = line.trim();
+    const pkMatch = t.match(/^PRIMARY\s+KEY\s*\(([^)]+)\)/i);
+    if(pkMatch){
+      pkMatch[1].split(',').forEach(n=>primaryKeyNames.push(stripQuote(n.trim())));
+    }
+  });
+
+  lines.forEach(line=>{
+    const t = line.trim();
+    if(!t) return;
+    if(tableConstraintKw.test(t)) return; // 跳过约束行，已在上面单独处理PRIMARY KEY
+    // 字段定义形如: `name` VARCHAR(50) NOT NULL ... 或 name INT PRIMARY KEY
+    const m = t.match(/^([`"\[]?[\w]+[`"\]]?)\s+([A-Za-z]+(?:\([^)]*\))?)/);
+    if(!m) return;
+    const fieldName = stripQuote(m[1]);
+    const fieldType = m[2].toUpperCase();
+    const isPrimary = /PRIMARY\s+KEY/i.test(t) || primaryKeyNames.includes(fieldName);
+    const isIndex = /\bINDEX\b|\bKEY\b/i.test(t) && !/PRIMARY\s+KEY/i.test(t);
+    fields.push({ name: fieldName, type: fieldType, isPrimary, isIndex });
+  });
+  return fields;
+}
+function stripQuote(s){
+  return s.replace(/^[`"\[]/,'').replace(/[`"\]]$/,'').trim();
+}
+// 按顶层逗号切分字符串，忽略括号内的逗号（如 DECIMAL(10,2)）
+function splitTopLevel(s){
+  const result = [];
+  let depth = 0, cur = '';
+  for(let i=0;i<s.length;i++){
+    const ch = s[i];
+    if(ch === '(') depth++;
+    if(ch === ')') depth--;
+    if(ch === ',' && depth === 0){ result.push(cur); cur=''; }
+    else cur += ch;
+  }
+  if(cur.trim()) result.push(cur);
+  return result;
+}
+
+function renderFieldsTable(){
+  const wrap = document.getElementById('fieldsTableWrap');
+  if(parsedFields.length === 0){
+    wrap.innerHTML = `<div class="dim-note">还没有解析出字段，可点击下方"手动添加字段"自行补充</div>
+      <button class="btn-copy" style="margin-top:8px" onclick="addManualField()">+ 手动添加字段</button>`;
+    return;
+  }
+  wrap.innerHTML = `
+    <div class="fields-table">
+      <div class="fields-row fields-head"><span>字段名</span><span>类型</span><span>主键</span><span>索引</span><span></span></div>
+      ${parsedFields.map((f,i)=>renderFieldRow(f,i)).join('')}
+    </div>
+    <button class="btn-copy" style="margin-top:8px" onclick="addManualField()">+ 手动添加字段</button>
+  `;
+  bindFieldRowEvents();
+}
+
+// 默认纯文本展示（降噪），点击文本区域切换为可编辑输入框；主键/索引用图标直接点击切换，无需进入编辑态
+function renderFieldRow(f, i){
+  return `
+    <div class="fields-row" data-i="${i}">
+      <span class="field-text" data-k="name" title="点击编辑">${esc(f.name)||'<i>(未命名)</i>'}</span>
+      <span class="field-text mono" data-k="type" title="点击编辑">${esc(f.type)}</span>
+      <span class="field-flag-btn ${f.isPrimary?'on':''}" data-k="isPrimary" title="主键">${f.isPrimary?'🔑':'—'}</span>
+      <span class="field-flag-btn ${f.isIndex?'on':''}" data-k="isIndex" title="索引">${f.isIndex?'🛡️':'—'}</span>
+      <button class="btn-copy field-del" data-i="${i}">删除</button>
+    </div>`;
+}
+
+function bindFieldRowEvents(){
+  const wrap = document.getElementById('fieldsTableWrap');
+  // 点击文本区域 -> 切换为输入框编辑，失焦或Enter后提交并整体重渲染（避免手动拼DOM导致事件重复绑定）
+  wrap.querySelectorAll('.field-text').forEach(span=>{
+    span.addEventListener('click', ()=>{
+      const row = span.closest('.fields-row');
+      const i = +row.dataset.i;
+      const k = span.dataset.k;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = parsedFields[i][k];
+      input.className = span.classList.contains('mono') ? 'mono' : '';
+      span.replaceWith(input);
+      input.focus();
+      input.select();
+      let committed = false;
+      const commit = ()=>{
+        if(committed) return; // blur和Enter可能连续触发，避免重复提交
+        committed = true;
+        parsedFields[i][k] = input.value;
+        renderFieldsTable();
+      };
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (e)=>{ if(e.key==='Enter') input.blur(); });
+    });
+  });
+  // 主键/索引图标直接点击切换，不需要进入编辑态
+  wrap.querySelectorAll('.field-flag-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const row = btn.closest('.fields-row');
+      const i = +row.dataset.i;
+      const k = btn.dataset.k;
+      parsedFields[i][k] = !parsedFields[i][k];
+      renderFieldsTable(); // 整体重渲染，保持简单可靠
+    });
+  });
+  wrap.querySelectorAll('.field-del').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      parsedFields.splice(+btn.dataset.i, 1);
+      renderFieldsTable();
+    });
+  });
+}
+function addManualField(){
+  parsedFields.push({name:'', type:'VARCHAR(255)', isPrimary:false, isIndex:false});
+  renderFieldsTable();
+}
+
+// ======= Database dialects =======
+const LANGS = [
+  {id:'mysql', label:'MySQL'},
+  {id:'postgresql', label:'PostgreSQL'},
+  {id:'sqlite', label:'SQLite'}
+];
+let curLang = 'mysql';
+function renderLangs(){
+  const box = document.getElementById('langRow');
+  box.innerHTML = LANGS.map(l=>`<div class="lang-btn ${l.id===curLang?'active':''}" data-id="${l.id}">${esc(l.label)}</div>`).join('');
+  box.querySelectorAll('.lang-btn').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      curLang = el.dataset.id;
+      box.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+      el.classList.add('active');
+      if(lastResult){ renderResult(); }
+    });
+  });
+}
+
+// ======= Risk Detection Rules (本地静态检测，零AI成本) =======
+const RISK_RULES = [
+  {
+    id: 'no_where_update_delete', level: 'high', icon: '⛔',
+    title: '危险：UPDATE/DELETE 没有 WHERE 条件',
+    detail: '会影响表中全部数据，执行前请务必确认。',
+    test(sql){
+      const stripped = sql.replace(/;+\s*$/,'');
+      const m = stripped.match(/^\s*(UPDATE|DELETE)\b/i);
+      if(!m) return null;
+      if(/\bWHERE\b/i.test(stripped)) return null;
+      const kwStart = m.index + m[0].indexOf(m[1]);
+      return { snippet: m[1].toUpperCase(), start: kwStart, end: kwStart + m[1].length };
+    }
+  },
+  {
+    id: 'always_true_where', level: 'high', icon: '⛔',
+    title: '危险：WHERE 条件恒为真',
+    detail: '等同于没有过滤条件，实际效果和忘记加WHERE一样。',
+    test(sql){
+      const m = sql.match(/WHERE\s+(1\s*=\s*1|'1'\s*=\s*'1'|(\w+)\s*=\s*\2)\b/i);
+      if(!m) return null;
+      return { snippet: m[0], start: m.index, end: m.index + m[0].length };
+    }
+  },
+  {
+    id: 'select_star', level: 'mid', icon: '⚠',
+    title: '建议：避免 SELECT *',
+    detail: '显式列出需要的字段，减少不必要的数据传输，且字段变更时更安全。',
+    test(sql){
+      const m = sql.match(/SELECT\s+\*/i);
+      if(!m) return null;
+      return { snippet: m[0], start: m.index, end: m.index + m[0].length };
+    }
+  },
+  {
+    id: 'function_on_indexed_column', level: 'mid', icon: '⚠',
+    title: '注意：WHERE条件中对字段使用了函数/类型转换',
+    detail: '可能导致该字段上的索引失效，建议改写为范围查询等可走索引的形式。',
+    test(sql){
+      const m = sql.match(/WHERE\s+[\s\S]{0,40}?\b(YEAR|MONTH|DATE|CAST|CONVERT|UPPER|LOWER|SUBSTR|SUBSTRING)\s*\(/i);
+      if(!m) return null;
+      return { snippet: m[0], start: m.index, end: m.index + m[0].length };
+    }
+  },
+  {
+    id: 'no_limit_large_select', level: 'mid', icon: '⚠',
+    title: '建议：无WHERE的SELECT建议加LIMIT',
+    detail: '没有过滤条件的查询可能返回大结果集，建议限制返回行数。',
+    test(sql){
+      if(!/^\s*SELECT\b/i.test(sql)) return null;
+      if(/\bWHERE\b/i.test(sql)) return null;
+      if(/\bLIMIT\b|\bFETCH\s+FIRST\b/i.test(sql)) return null;
+      const m = sql.match(/^\s*SELECT\b/i);
+      return { snippet: m[0].trim(), start: m.index, end: m.index + m[0].length };
+    }
+  },
+  {
+    id: 'leading_wildcard_like', level: 'mid', icon: '⚠',
+    title: '注意：LIKE 模糊匹配以 % 开头',
+    detail: '前置通配符无法使用索引，大表上性能较差。',
+    test(sql){
+      const m = sql.match(/LIKE\s+'%[^']*'/i);
+      if(!m) return null;
+      return { snippet: m[0], start: m.index, end: m.index + m[0].length };
+    }
+  },
+  {
+    id: 'implicit_join', level: 'info', icon: 'ℹ',
+    title: '提示：多表查询建议显式指定JOIN类型',
+    detail: '隐式INNER JOIN（逗号连接多表）可读性较差，建议改用显式 JOIN ... ON 写法。',
+    test(sql){
+      const m = sql.match(/FROM\s+\w+(\s+(AS\s+)?(?!WHERE|JOIN|GROUP|ORDER|LIMIT|HAVING)\w+)?\s*,\s*\w+(\s+(AS\s+)?(?!WHERE|JOIN|GROUP|ORDER|LIMIT|HAVING)\w+)?/i);
+      if(!m) return null;
+      return { snippet: m[0], start: m.index, end: m.index + m[0].length };
+    }
+  },
+  {
+    id: 'dialect_specific_function', level: 'info', icon: 'ℹ',
+    title: '提示：使用了特定方言函数',
+    detail: '该写法在切换数据库方言时可能需要调整（不同数据库对部分函数的支持不通用）。',
+    test(sql){
+      const m = sql.match(/\b(IFNULL|GROUP_CONCAT|DATE_FORMAT|STR_TO_DATE)\s*\(/i);
+      if(!m) return null;
+      return { snippet: m[0], start: m.index, end: m.index + m[0].length };
+    }
+  }
+];
+function runRiskCheck(sql){
+  const findings = [];
+  RISK_RULES.forEach(rule=>{
+    const r = rule.test(sql);
+    if(r) findings.push({ id: rule.id, level: rule.level, icon: rule.icon, title: rule.title, detail: rule.detail, snippet: r.snippet, start: r.start, end: r.end });
+  });
+  return findings;
+}
+
+// 把SQL按风险命中区间切片，生成带 data-risk-id 标记的span结构
+// 区间按起始位置排序，跳过与已选区间重叠的，避免嵌套span导致结构错乱
+function renderHighlightedSql(sql, findings){
+  if(!findings || findings.length === 0) return esc(sql);
+  const sorted = [...findings].filter(f=>f.start!=null && f.end!=null).sort((a,b)=>a.start-b.start);
+  const ranges = [];
+  let lastEnd = -1;
+  sorted.forEach(f=>{
+    if(f.start >= lastEnd){
+      ranges.push(f);
+      lastEnd = f.end;
+    }
+  });
+  let html = '';
+  let cursor = 0;
+  ranges.forEach(r=>{
+    html += esc(sql.slice(cursor, r.start));
+    html += `<span class="sql-highlight-mark" data-risk-id="${esc(r.id)}">${esc(sql.slice(r.start, r.end))}</span>`;
+    cursor = r.end;
+  });
+  html += esc(sql.slice(cursor));
+  return html;
+}
+
+function renderRiskList(sql){
+  return renderRiskListFromFindings(runRiskCheck(sql));
+}
+function renderRiskListFromFindings(findings){
+  if(findings.length === 0){
+    return `<div class="risk-empty">✓ 未发现常见风险写法（仅为规则检测，不能替代人工审核）</div>`;
+  }
+  const levelOrder = {high:0, mid:1, info:2};
+  const sorted = [...findings].sort((a,b)=>levelOrder[a.level]-levelOrder[b.level]);
+  return `<div class="risk-list">` + sorted.map(f=>`
+    <div class="risk-item ${f.level}" data-risk-id="${esc(f.id)}"
+      onmouseenter="highlightRiskInSql('${esc(f.id)}', true)" onmouseleave="highlightRiskInSql('${esc(f.id)}', false)">
+      <span class="risk-icon">${f.icon}</span>
+      <div class="risk-text"><b>${esc(f.title)}</b>${esc(f.detail)}<div class="dim-note">片段: <span class="mono">${esc(f.snippet)}</span></div></div>
+    </div>`).join('') + `</div>`;
+}
+function highlightRiskInSql(riskId, on){
+  const sqlBox = document.getElementById('sqlText');
+  if(!sqlBox) return;
+  const mark = sqlBox.querySelector(`.sql-highlight-mark[data-risk-id="${riskId}"]`);
+  if(mark) mark.classList.toggle('flash', on);
+}
+
+// ======= Template library (引流入口，无需AI) =======
+const TEMPLATES = [
+  {label:'按用户查最近订单', sql:"SELECT id, amount, create_time\nFROM orders\nWHERE user_id = 1001\nORDER BY create_time DESC\nLIMIT 20;", desc:'查询指定用户最近20条订单记录'},
+  {label:'统计每日订单量', sql:"SELECT DATE(create_time) AS order_date, COUNT(*) AS order_count\nFROM orders\nWHERE create_time >= '2026-06-01'\nGROUP BY DATE(create_time)\nORDER BY order_date;", desc:'按天统计订单数量'},
+  {label:'批量更新状态(反例)', sql:"UPDATE orders\nSET status = 'cancelled'", desc:'⚠ 故意演示：忘记加WHERE的危险写法，可点击体验风险检测效果'},
+  {label:'模糊搜索用户名', sql:"SELECT id, name, email\nFROM users\nWHERE name LIKE '%张%'\nLIMIT 50;", desc:'按用户名模糊搜索（注意：前置%无法走索引）'},
+  {label:'多表关联查询', sql:"SELECT o.id, o.amount, u.name\nFROM orders o\nJOIN users u ON o.user_id = u.id\nWHERE o.status = 'paid';", desc:'订单表与用户表关联查询'},
+  {label:'新增字段', sql:"ALTER TABLE orders\nADD COLUMN remark VARCHAR(255) NULL;", desc:'给订单表新增可空的备注字段'}
+];
+function renderTemplates(){
+  const box = document.getElementById('tplStrip');
+  box.innerHTML = TEMPLATES.map((t,i)=>`<div class="tpl-chip" data-i="${i}">${esc(t.label)}</div>`).join('');
+  box.querySelectorAll('.tpl-chip').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      const t = TEMPLATES[+el.dataset.i];
+      lastResult = { sql: t.sql, desc: t.desc, dialectNote: '', usedFields: [] };
+      feedbackRounds = 0;
+      renderResult();
+      showToast('已加载模板，可在结果区查看风险检测，或填Key后用AI微调');
+    });
+  });
+}
+
+// ======= Generation (SSE streaming) =======
+let lastResult = null; // {sql, desc, dialectNote, usedFields}
+let streamRaw = '';
+let feedbackRounds = 0;
+const MAX_FEEDBACK_ROUNDS = 3;
+
+function buildSystemPrompt(){
+  let base = `你是一个SQL生成助手。根据用户的自然语言描述，生成一条适用于指定数据库方言的SQL语句。
+严格只返回如下JSON格式，不要任何多余文字、不要markdown代码块标记：
+{"sql":"生成的SQL语句本体，可包含换行","desc":"一句话说明这条SQL的作用，30字以内","dialectNote":"如果该SQL在不同数据库方言间存在语法差异需要特别注意，简要说明；没有则空字符串","usedFields":["用到的字段名列表，没有绑定表结构则为空数组"]}`;
+  if(curBindMode === 'ddl' && parsedFields.length > 0){
+    const fieldsDesc = parsedFields.map(f=>`${f.name} ${f.type}${f.isPrimary?' [主键]':''}${f.isIndex?' [索引]':''}`).join(', ');
+    base += `\n\n用户已绑定表结构，字段如下: ${fieldsDesc}\n请只使用上述字段生成SQL，不要编造不存在的字段名。如果用户描述涉及表结构中没有的字段，在dialectNote中提示。`;
+  }
+  return base;
+}
+
+async function generate(isRefine){
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if(!apiKey){ showToast('请先填写 API Key'); syncKeyStatus(); toggleKeyPop(); return; }
+  const desc = document.getElementById('descInput').value.trim();
+  if(!desc){ showToast('请先描述你的需求'); return; }
+
+  const genBtn = document.getElementById('genBtn');
+  genBtn.disabled = true;
+  document.getElementById('genStatus').textContent = '生成中...';
+  streamRaw = '';
+
+  let userMsg = `目标数据库方言: ${curLang}\n需求描述: ${desc}`;
+  if(isRefine && lastResult){
+    const fb = document.getElementById('feedbackInput');
+    const fbText = fb ? fb.value.trim() : '';
+    userMsg = `目标数据库方言: ${curLang}\n需求描述: ${desc}\n\n上一次生成的SQL: ${lastResult.sql}\n用户反馈(哪里不对): ${fbText}\n\n请根据反馈调整SQL，仍按原JSON格式返回。`;
+  }
+
+  const chars = desc.length + (curBindMode==='ddl' ? JSON.stringify(parsedFields).length : 0);
+  const model = chars <= 300 ? 'gpt-4o-mini' : 'deepseek-chat';
+
+  document.getElementById('resultArea').innerHTML = `<div class="stream-box" id="streamBox">连接中...</div>`;
+
+  try{
+    const res = await fetch('https://jotarou.com/v1/chat/completions', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+apiKey},
+      body: JSON.stringify({
+        model: model,
+        max_tokens: 1000,
+        stream: true,
+        messages:[
+          {role:'system', content: buildSystemPrompt()},
+          {role:'user', content: userMsg}
+        ]
+      })
+    });
+    if(!res.ok){
+      let msg = '请求失败 ('+res.status+')';
+      try{ const d = await res.json(); msg = (d.error && d.error.message) || msg; }catch(e){}
+      throw new Error(msg);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while(true){
+      const {done, value} = await reader.read();
+      if(done) break;
+      buf += decoder.decode(value, {stream:true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for(const line of lines){
+        const t = line.trim();
+        if(!t || t === 'data: [DONE]') continue;
+        if(t.startsWith('data: ')){
+          try{
+            const j = JSON.parse(t.slice(6));
+            const delta = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || '';
+            if(delta){
+              streamRaw += delta;
+              const sb = document.getElementById('streamBox');
+              if(sb) sb.textContent = streamRaw;
+            }
+          }catch(e){}
+        }
+      }
+    }
+
+    const parsed = parseJsonWithFallback(streamRaw);
+    if(parsed && parsed.sql){
+      lastResult = parsed;
+      if(isRefine) feedbackRounds++;
+      renderResult();
+    } else {
+      document.getElementById('resultArea').innerHTML = `<div class="dialect-hint">模型返回内容无法解析，原始输出如下：</div><div class="stream-box">${esc(streamRaw)}</div>`;
+    }
+  }catch(e){
+    document.getElementById('resultArea').innerHTML = `<div class="dialect-hint">生成失败：${esc(e.message)}</div>`;
+  }
+  genBtn.disabled = false;
+  document.getElementById('genStatus').textContent = '';
+}
+
+function parseJsonWithFallback(raw){
+  if(!raw) return null;
+  let s = raw.trim();
+  s = s.replace(/^```json\s*/i,'').replace(/^```\s*/,'').replace(/```\s*$/,'');
+  try{ return JSON.parse(s); }catch(e){}
+  const m = s.match(/\{[\s\S]*\}/);
+  if(m){ try{ return JSON.parse(m[0]); }catch(e){} }
+  return null;
+}
+
+// ======= Render result + risk detection + code export =======
+function renderResult(){
+  if(!lastResult){ document.getElementById('resultArea').innerHTML = '<div class="empty-hint">填写需求并点击"生成SQL"开始</div>'; return; }
+  const r = lastResult;
+  const dialectHtml = r.dialectNote ? `<div class="dialect-hint">⚠ ${esc(r.dialectNote)}</div>` : '';
+  const canRefine = feedbackRounds < MAX_FEEDBACK_ROUNDS;
+
+  // 字段幻觉兜底提示：如果绑定了表结构，检查usedFields是否都在parsedFields中
+  let fieldWarnHtml = '';
+  if(curBindMode === 'ddl' && parsedFields.length > 0 && r.usedFields && r.usedFields.length > 0){
+    const knownNames = parsedFields.map(f=>f.name.toLowerCase());
+    const unknown = r.usedFields.filter(f=>!knownNames.includes(String(f).toLowerCase()));
+    if(unknown.length > 0){
+      fieldWarnHtml = `<div class="dialect-hint">⚠ 生成结果中使用了表结构里不存在的字段：${esc(unknown.join(', '))}，请核对是否为AI误判，必要时手动修正SQL</div>`;
+    }
+  }
+
+  // 先跑一次风险检测，结果同时用于SQL高亮标记和风险列表展示，避免重复计算
+  const findings = runRiskCheck(r.sql);
+
+  document.getElementById('resultArea').innerHTML = `
+    <div class="pattern-desc">${esc(r.desc||'')}</div>
+    <div class="pattern-box">
+      <div class="pattern-text mono" id="sqlText" style="white-space:pre-wrap">${renderHighlightedSql(r.sql, findings)}</div>
+      <button class="btn-copy pattern-copy" onclick="copySql()">复制</button>
+      ${dialectHtml}
+      ${fieldWarnHtml}
+    </div>
+    <div class="card-title" style="margin-top:14px;font-size:12px">🔍 本地风险检测</div>
+    ${renderRiskListFromFindings(findings)}
+    <div class="feedback-box">
+      <div class="fg"><label>不满意？描述哪里不对（剩余可微调 ${MAX_FEEDBACK_ROUNDS - feedbackRounds} 次）</label>
+      <textarea id="feedbackInput" placeholder="例如：应该用LEFT JOIN而不是INNER JOIN..."></textarea></div>
+      <button class="btn-copy" id="refineBtn" ${canRefine?'':'disabled'} onclick="generate(true)">${canRefine?'根据反馈重新生成':'已达微调上限，请重新描述需求'}</button>
+    </div>
+    <div class="card-title" style="margin-top:14px;font-size:12px">导出为代码内字符串</div>
+    <div class="lang-row" id="exportLangRow"></div>
+    <div class="code-box" id="codeBox">${buildCodeSnippet(r, curExportLang)}</div>
+    <button class="btn-copy" style="margin-top:8px" onclick="copyCode()">复制代码</button>
+  `;
+  renderExportLangs();
+}
+
+let curExportLang = 'python';
+const EXPORT_LANGS = [{id:'python',label:'Python'},{id:'java',label:'Java'},{id:'node',label:'Node.js'}];
+function renderExportLangs(){
+  const box = document.getElementById('exportLangRow');
+  if(!box) return;
+  box.innerHTML = EXPORT_LANGS.map(l=>`<div class="lang-btn ${l.id===curExportLang?'active':''}" data-id="${l.id}">${esc(l.label)}</div>`).join('');
+  box.querySelectorAll('.lang-btn').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      curExportLang = el.dataset.id;
+      box.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+      el.classList.add('active');
+      const cb = document.getElementById('codeBox');
+      if(cb) cb.innerHTML = buildCodeSnippet(lastResult, curExportLang);
+    });
+  });
+}
+
+function copySql(){
+  if(!lastResult) return;
+  navigator.clipboard.writeText(lastResult.sql).then(()=>showToast('SQL已复制'));
+}
+function copyCode(){
+  const box = document.getElementById('codeBox');
+  if(!box) return;
+  navigator.clipboard.writeText(box.textContent).then(()=>showToast('代码已复制'));
+}
+
+function buildCodeSnippet(r, lang){
+  const sql = r.sql;
+  const kw = s => `<span class="kw">${s}</span>`;
+  const cm = s => `<span class="cm">${s}</span>`;
+
+  if(lang === 'python'){
+    return [
+      cm('# 使用三引号字符串承载多行SQL，便于阅读和维护'),
+      `sql = ${esc('"""')}`,
+      esc(sql),
+      `${esc('"""')}`,
+      `${kw('# cursor.execute(sql)')}`
+    ].join('\n');
+  }
+  if(lang === 'java'){
+    const lines = sql.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+    const javaLines = lines.map((l,i)=>{
+      const esc_l = esc(l).replace(/"/g,'&quot;');
+      return `    ${i===0?'String sql =':'    +'} "${esc_l}${i<lines.length-1?' ':''}"${i===lines.length-1?';':''}`;
+    });
+    return [cm('// 用字符串拼接承载多行SQL'), ...javaLines].join('\n');
+  }
+  if(lang === 'node'){
+    return [
+      cm('// 模板字符串承载多行SQL'),
+      `const sql = \``,
+      esc(sql),
+      `\`;`
+    ].join('\n');
+  }
+  return esc(sql);
+}
+
+// ======= Init & events =======
+function init(){
+  initTheme();
+  initApiKey();
+  renderScenarios();
+  renderBindModeTags();
+  renderLangs();
+  renderTemplates();
+  document.getElementById('genBtn').addEventListener('click', ()=>{ feedbackRounds=0; generate(false); });
+  document.getElementById('parseDdlBtn').addEventListener('click', ()=>doParseDDL(true));
+  document.getElementById('ddlInput').addEventListener('input', debounce(()=>doParseDDL(false), 300));
+  document.getElementById('fillSampleDdlBtn').addEventListener('click', ()=>{
+    const sample = "CREATE TABLE orders (\n  id INT PRIMARY KEY,\n  user_id INT,\n  amount DECIMAL(10,2),\n  create_time DATETIME,\n  status VARCHAR(20)\n);";
+    document.getElementById('ddlInput').value = sample;
+    doParseDDL(true);
+  });
+}
+// silent=true 时不弹解析失败的Toast(用于自动防抖触发，避免用户输入中途被频繁打扰)；手动点击按钮/示例DDL时 silent=false 会有明确反馈
+function doParseDDL(showFeedback){
+  const ddl = document.getElementById('ddlInput').value.trim();
+  if(!ddl){
+    if(showFeedback) showToast('请先粘贴 CREATE TABLE 语句');
+    return;
+  }
+  const fields = parseDDL(ddl);
+  if(fields.length === 0){
+    if(showFeedback){ showToast('未能解析出字段，可尝试手动添加'); parsedFields = []; renderFieldsTable(); }
+    // 自动触发且解析失败时，不清空已有字段，避免用户输入还没打完就被清掉之前的有效解析结果
+    return;
+  }
+  parsedFields = fields;
+  if(showFeedback) showToast(`已解析出 ${fields.length} 个字段，可在下方核对/编辑`);
+  renderFieldsTable();
+}
+function debounce(fn, ms){
+  let t;
+  return function(...args){ clearTimeout(t); t = setTimeout(()=>fn.apply(this,args), ms); };
+}
+init();
+
+</script>
+</body>
+</html>
